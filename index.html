@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minecraft World Hub - ${اسم الموقع المقترح}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        /* الخط العربي المستوحى من الألعاب */
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap');
+        body {
+            font-family: 'Cairo', sans-serif;
+            direction: rtl;
+            text-align: right;
+            background-color: #3b8a3b;
+            min-height: 100vh;
+            overflow-x: hidden; /* Prevent horizontal scroll from background effect */
+        }
+        
+        /* تأثير الخلفية المتحركة (Animated Background) */
+        .animated-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -10;
+            overflow: hidden;
+            background-image: linear-gradient(135deg, #2ecc71 0%, #16a085 100%);
+        }
+        .animated-bg::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 300%;
+            height: 300%;
+            background: rgba(255, 255, 255, 0.1);
+            animation: move-blocks 40s linear infinite;
+            transform: rotate(45deg);
+        }
+
+        @keyframes move-blocks {
+            0% { transform: translate(-50%, -50%) rotate(45deg); }
+            100% { transform: translate(0, 0) rotate(45deg); }
+        }
+
+        .main-container {
+            background-color: rgba(255, 255, 255, 0.95); /* Semi-transparent white for content */
+            min-height: calc(100vh - 8rem);
+        }
+        /* Card Styling & Hover Effects */
+        .hub-card {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+            border: 3px solid #2c3e50;
+        }
+        .hub-card:hover {
+            transform: translateY(-4px) scale(1.02);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
+        }
+        /* Minecraft Button Style */
+        .mc-btn {
+            background-color: #3498db;
+            color: white;
+            border-bottom: 4px solid #2980b9;
+            transition: all 0.1s;
+        }
+        .mc-btn:hover {
+            background-color: #2980b9;
+            transform: translateY(1px);
+            border-bottom-width: 3px;
+        }
+        .mc-btn.active-tab {
+             background-color: #f1c40f;
+             color: #2c3e50;
+             border-bottom: 4px solid #e67e22;
+             pointer-events: none;
+        }
+        /* Sidebar Styling (Off-canvas menu) */
+        #sidebar-menu {
+            position: fixed;
+            top: 0;
+            right: 0;
+            width: 300px;
+            max-width: 80vw;
+            height: 100%;
+            background-color: #2c3e50;
+            transform: translateX(300px);
+            transition: transform 0.3s ease-in-out;
+            z-index: 50;
+            box-shadow: -5px 0 15px rgba(0, 0, 0, 0.7);
+            padding: 1.5rem;
+        }
+        #sidebar-menu.open {
+            transform: translateX(0);
+        }
+        #overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 40;
+            display: none;
+        }
+    </style>
+    
+    <!-- Firebase Imports for Authentication -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        
+        // Expose Firebase services globally
+        window.initializeApp = initializeApp;
+        window.getAuth = getAuth;
+        window.signInAnonymously = signInAnonymously;
+        window.signInWithCustomToken = signInWithCustomToken;
+        window.onAuthStateChanged = onAuthStateChanged;
+        window.getFirestore = getFirestore;
+        window.GoogleAuthProvider = GoogleAuthProvider;
+        window.signInWithPopup = signInWithPopup;
+        window.signOut = signOut;
+    </script>
+</head>
+<body dir="rtl">
+    
+    <!-- Animated Background Layer -->
+    <div class="animated-bg"></div>
+
+    <!-- Overlay & Sidebar Menu -->
+    <div id="overlay" onclick="toggleMenu()"></div>
+    <aside id="sidebar-menu">
+        <div class="flex justify-between items-center mb-8 border-b border-gray-600 pb-4">
+            <h3 class="text-2xl font-bold text-white">قائمة الموقع</h3>
+            <button onclick="toggleMenu()" class="text-white hover:text-red-400 transition">
+                <i class="fas fa-times h-7 w-7"></i>
+            </button>
+        </div>
+        
+        <nav class="space-y-2">
+            <a href="#" onclick="showView('home'); toggleMenu(); return false;" class="menu-item block px-4 py-3 text-lg rounded-lg text-white hover:bg-gray-700 transition duration-150 flex items-center">
+                <i class="fas fa-home ml-3 w-5"></i> الصفحة الرئيسية
+            </a>
+            <a href="#" onclick="showView('creatures'); toggleMenu(); return false;" class="menu-item block px-4 py-3 text-lg rounded-lg text-white hover:bg-gray-700 transition duration-150 flex items-center">
+                <i class="fas fa-paw ml-3 w-5"></i> المخلوقات
+            </a>
+            <a href="#" onclick="showView('worlds'); toggleMenu(); return false;" class="menu-item block px-4 py-3 text-lg rounded-lg text-white hover:bg-gray-700 transition duration-150 flex items-center">
+                <i class="fas fa-globe-asia ml-3 w-5"></i> العوالم
+            </a>
+            <a href="#" onclick="showView('buildings'); toggleMenu(); return false;" class="menu-item block px-4 py-3 text-lg rounded-lg text-white hover:bg-gray-700 transition duration-150 flex items-center">
+                <i class="fas fa-hammer ml-3 w-5"></i> البنايات
+            </a>
+            <a href="#" onclick="showView('mods'); toggleMenu(); return false;" class="menu-item block px-4 py-3 text-lg rounded-lg text-white hover:bg-gray-700 transition duration-150 flex items-center">
+                <i class="fas fa-cubes ml-3 w-5"></i> المودات (Mods)
+            </a>
+            <a href="#" onclick="showView('downloads'); toggleMenu(); return false;" class="menu-item block px-4 py-3 text-lg rounded-lg text-white hover:bg-gray-700 transition duration-150 flex items-center">
+                <i class="fas fa-download ml-3 w-5"></i> تحميل اللعبة
+            </a>
+            <hr class="border-gray-600">
+            <a href="#" onclick="showView('login'); toggleMenu(); return false;" class="menu-item block px-4 py-3 text-lg rounded-lg text-white hover:bg-gray-700 transition duration-150 flex items-center">
+                <i class="fas fa-sign-in-alt ml-3 w-5"></i> تسجيل الدخول
+            </a>
+            <a href="#" onclick="showView('about'); toggleMenu(); return false;" class="menu-item block px-4 py-3 text-lg rounded-lg text-white hover:bg-gray-700 transition duration-150 flex items-center">
+                <i class="fas fa-info-circle ml-3 w-5"></i> عن المنشئ
+            </a>
+        </nav>
+    </aside>
+
+    <!-- Header Section -->
+    <header class="bg-[#2c3e50] shadow-2xl py-4 sticky top-0 z-20">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-[#f1c40f]">
+                Minecraft  sofyan World Hub
+            </h1>
+
+            <!-- Desktop Navigation Links -->
+            <nav class="hidden md:flex space-x-6 space-x-reverse font-semibold">
+                <button class="nav-link text-white hover:text-[#3498db] transition duration-150" data-view="home">الرئيسية</button>
+                <button class="nav-link text-white hover:text-[#3498db] transition duration-150" data-view="creatures">المخلوقات</button>
+                <button class="nav-link text-white hover:text-[#3498db] transition duration-150" data-view="worlds">العوالم</button>
+                <button class="nav-link text-white hover:text-[#3498db] transition duration-150" data-view="buildings">البنايات</button>
+                <button class="nav-link text-white hover:text-[#3498db] transition duration-150" data-view="mods">المودات</button>
+                <button class="nav-link text-white hover:text-[#3498db] transition duration-150" data-view="downloads">تحميل</button>
+                <button class="nav-link text-white hover:text-[#3498db] transition duration-150" data-view="login">تسجيل الدخول</button>
+                <button class="nav-link text-white hover:text-[#3498db] transition duration-150" data-view="about">عن المنشئ</button>
+            </nav>
+
+            <!-- Hamburger Menu Button (Mobile) -->
+            <button id="menu-toggle" onclick="toggleMenu()" class="text-white hover:text-[#3498db] transition p-2 rounded-lg focus:outline-none md:hidden">
+                <i class="fas fa-bars h-8 w-8"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <div class="main-container max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 rounded-t-xl shadow-inner">
+    
+        <!-- 1. Home Page View -->
+        <section id="home-view" class="view-section">
+            <div class="text-center p-10 bg-[#f39c12] rounded-xl shadow-lg border-b-4 border-yellow-700">
+                <i class="fas fa-cubes text-6xl text-white mb-4"></i>
+                <h2 class="text-4xl font-extrabold text-white mb-2">مرحباً في Minecraft sofyan World Hub!</h2>
+                <p class="text-xl text-gray-800">موقع سفيان، جميل، وأسـطوري لعشاق ماينكرافت.</p>
+            </div>
+
+            <!-- News and Updates -->
+            <div class="mt-8 grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-2 p-6 bg-white rounded-xl shadow-xl hub-card">
+                    <h3 class="text-2xl font-bold text-[#3498db] mb-4 border-b pb-2 flex items-center">
+                        <i class="fas fa-newspaper ml-2"></i>  عن مين كرفت آخر الأخبار
+                    </h3>
+                    <div class="space-y-4">
+                        <div class="p-3 bg-gray-100 rounded-lg">
+                            <p class="font-semibold text-gray-900">تحديث الاخير لمين كرفت (1.21.114)</p>
+                            <p class="text-sm text-gray-600">إليك آخر أخبار لعبة ماينكرافت حتى أكتوبر 2025 </p>
+                        </div>
+                        <div class="p-3 bg-gray-100 rounded-lg">
+                            <p class="font-semibold text-gray-900">  🛠️ تحديث "عصر النحاس" (The Copper Age) </p>
+                            <p class="text-sm text-gray-600">دروع وأسلحة وأدوات من النحاس: تقدم بين الفئة الحجرية والحديدية من حيث المتانة والسرعة..</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Quick Links -->
+                <div class="p-6 bg-white rounded-xl shadow-xl hub-card">
+                    <h3 class="text-2xl font-bold text-[#3498db] mb-4 border-b pb-2 flex items-center">
+                        <i class="fas fa-link ml-2"></i> الصفحات الرائسية 
+                    </h3>
+                    <ul class="space-y-2">
+                        <li><button class="text-lg text-gray-700 hover:text-[#e67e22] transition" onclick="showView('creatures')">دليل المخلوقات</button></li>
+                        <li><button class="text-lg text-gray-700 hover:text-[#e67e22] transition" onclick="showView('worlds')">اكتشف العوالم</button></li>
+                        <li><button class="text-lg text-gray-700 hover:text-[#e67e22] transition" onclick="showView('buildings')">تصاميم البناء</button></li>
+                        <li><button class="text-lg text-gray-700 hover:text-[#e67e22] transition" onclick="showView('mods')">أفضل المودات</button></li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. Creatures Page View (Creatures) - Updated with Tabs -->
+        <section id="creatures-view" class="view-section hidden">
+            <h2 class="text-3xl font-extrabold text-[#2c3e50] mb-6">موسوعة مخلوقات ماينكرافت</h2>
+            
+            <!-- Tabs for Filtering -->
+            <div class="mb-6 flex flex-wrap gap-2 md:gap-4 border-b-2 border-gray-300 pb-2">
+                <button id="tab-passive" class="mc-btn active-tab py-2 px-6 rounded-t-xl font-bold" data-category="passive" onclick="changeCreatureTab('passive')">
+                    <i class="fas fa-heart text-white mr-1"></i> الحيوانات المسالمة (20)
+                </button>
+                <button id="tab-hostile" class="mc-btn py-2 px-6 rounded-t-xl font-bold" data-category="hostile" onclick="changeCreatureTab('hostile')">
+                    <i class="fas fa-dragon text-white mr-1"></i> الوحوش العدائية (20)
+                </button>
+            </div>
+
+            <!-- Controls (Search & Filters) -->
+            <div class="mb-8 p-4 bg-white rounded-xl shadow-lg border-t-4 border-[#1abc9c]">
+                <input type="text" id="creatures-search-input" placeholder="ابحث بالاسم أو السلوك..." 
+                       class="w-full p-3 border-2 border-gray-300 rounded-lg focus:ring-[#1abc9c] focus:border-[#1abc9c] transition duration-150">
+            </div>
+
+            <!-- Creatures Grid -->
+            <div id="creatures-container" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6">
+                <!-- Creatures will be rendered here -->
+            </div>
+        </section>
+
+        <!-- 3. Worlds Page View (Worlds) -->
+        <section id="worlds-view" class="view-section hidden">
+            <h2 class="text-3xl font-extrabold text-[#2c3e50] mb-6">عوالم ماينكرافت (Dimensions)</h2>
+            <div id="worlds-container" class="space-y-8">
+                <!-- Worlds will be rendered here -->
+            </div>
+        </section>
+
+        <!-- 6. Buildings Page View (Buildings) - Updated with more content and filtering -->
+        <section id="buildings-view" class="view-section hidden">
+            <h2 class="text-3xl font-extrabold text-[#2c3e50] mb-6">أشهر وأجمل البنايات والتصاميم (20 بناء)</h2>
+            
+             <!-- Controls -->
+            <div class="mb-8 p-6 bg-white rounded-xl shadow-lg border-t-4 border-[#8e44ad]">
+                <div class="flex flex-wrap gap-3 items-center">
+                    <span class="font-semibold text-gray-700">تصنيف البناء:</span>
+                    <button class="building-filter-btn mc-btn bg-gray-500 hover:bg-gray-600 border-gray-700 active-tab" data-filter="الكل">الكل</button>
+                    <button class="building-filter-btn mc-btn bg-indigo-600 hover:bg-indigo-700 border-indigo-800" data-filter="قاعدة">قاعدة رئيسية</button>
+                    <button class="building-filter-btn mc-btn bg-teal-600 hover:bg-teal-700 border-teal-800" data-filter="تجميلي">تجميلي/فني</button>
+                    <button class="building-filter-btn mc-btn bg-pink-600 hover:bg-pink-700 border-pink-800" data-filter="مزرعة">مزرعة/أوتوماتيكي</button>
+                    <button class="building-filter-btn mc-btn bg-yellow-600 hover:bg-yellow-700 border-yellow-800" data-filter="مدينة">مدينة/قرية</button>
+                </div>
+            </div>
+
+            <!-- Buildings Grid -->
+            <div id="buildings-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Buildings will be rendered here -->
+            </div>
+        </section>
+        
+        <!-- 7. Mods Page View (New) -->
+        <section id="mods-view" class="view-section hidden">
+            <h2 class="text-3xl font-extrabold text-[#2c3e50] mb-6">أفضل مودات ماينكرافت (20 مود)</h2>
+            <div id="mods-container" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                 <!-- Mods will be rendered here -->
+            </div>
+        </section>
+
+        <!-- 8. Downloads Page View (New) -->
+        <section id="downloads-view" class="view-section hidden">
+            <div class="p-8 bg-white rounded-xl shadow-2xl border-t-4 border-[#e74c3c] max-w-2xl mx-auto text-center">
+                <h2 class="text-3xl font-bold text-[#2c3e50] mb-6 flex items-center justify-center">
+                    <i class="fas fa-download ml-3 text-[#e74c3c]"></i> تحميل لعبة ماينكرافت الأصلية
+                </h2>
+                
+                <p class="text-lg text-gray-700 mb-6">
+                    لتحميل اللعبة والبدء في مغامرتك، يرجى زيارة الموقع الرسمي.
+                </p>
+
+                <!-- Download Buttons -->
+                <div class="space-y-4">
+                    <a href="https://www.minecraft.net/en-us/download" target="_blank" class="mc-btn bg-green-600 hover:bg-green-700 border-green-800 py-3 px-8 rounded-lg text-xl font-semibold w-full block shadow-lg">
+                        <i class="fas fa-laptop-code ml-2"></i> تحميل نسخة الحاسوب (PC)
+                    </a>
+                    <a href="https://youtube.com/@sofyangames-td1qu?si=ae0eXRK3DPZocN-8" target="_blank" class="mc-btn bg-blue-600 hover:bg-blue-700 border-blue-800 py-3 px-8 rounded-lg text-xl font-semibold w-full block shadow-lg">
+                        <i class="fas fa-mobile-alt ml-2"></i> تحميل نسخة الجوال (Pocket Edition)
+                    </a>
+                </div>
+
+                <!-- YouTube Instruction Slot -->
+                <div class="mt-8 border-t pt-6">
+                    <h3 class="text-xl font-bold text-[#e67e22] mb-3">إرشادات التحميل والتثبيت</h3>
+                    <p class="text-md text-gray-600 mb-4">
+                        إذا كنت تحتاج إلى دليل مرئي لكيفية شراء وتثبيت اللعبة بشكل صحيح، يمكنك مشاهدة الفيديو التالي:
+                    </p>
+                    
+                    <!-- PLACEHOLDER FOR YOUTUBE EMBED -->
+                    <div class="bg-gray-200 h-64 flex items-center justify-center rounded-lg">
+                        <p class="text-gray-500 font-semibold text-lg">
+                            قم بتحميل لعبة Minecraft الأصلية بسهولة وآمان. انقر على زر التحميل أدناه لمشاهدة الفيديو التعليمي وبدء اللعب على جهازك مباشرة.       (embed code)
+                            <br><span class="text-sm"> &lt;المرجو الدخول للتحميل...&gt;</span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- 4. Login Page View -->
+        <section id="login-view" class="view-section hidden">
+            <div class="p-8 bg-white rounded-xl shadow-2xl border-t-4 border-[#3498db] text-center max-w-lg mx-auto">
+                <h2 class="text-3xl font-bold text-[#2c3e50] mb-6">تسجيل الدخول / حالة المستخدم</h2>
+                
+                <div id="auth-info-display">
+                    <!-- Loading or Sign-in options -->
+                </div>
+
+                <div id="logged-in-profile" class="hidden mt-6 space-y-4">
+                    <img id="user-photo" src="" alt="صورة المستخدم" class="w-24 h-24 rounded-full mx-auto shadow-md border-4 border-[#2ecc71]">
+                    <p class="text-xl font-bold text-gray-800" id="user-name"></p>
+                    <p class="text-sm text-gray-500 break-all" id="user-email"></p>
+                    <p class="text-xs text-gray-400 break-all">UserID: <span id="user-id"></span></p>
+
+                    <button onclick="handleSignOut()" class="mc-btn bg-red-600 hover:bg-red-700 border-red-800 py-2 px-6 rounded-lg text-lg font-semibold w-full max-w-xs mx-auto">
+                        تسجيل الخروج
+                    </button>
+                </div>
+
+                <div id="logged-out-prompt" class="mt-6 space-y-4">
+                    <button onclick="handleGoogleSignIn()" class="mc-btn bg-indigo-600 hover:bg-indigo-700 border-indigo-800 py-3 px-6 rounded-lg text-lg font-semibold flex items-center justify-center mx-auto shadow-lg">
+                        <i class="fab fa-google ml-3"></i> تسجيل الدخول عبر Google
+                    </button>
+                    <p class="text-sm text-gray-500 mt-4">لا داعي للقلق بشأن كلمة المرور، نحن نستخدم حماية OAuth 2.0.</p>
+                </div>
+                
+                <p id="auth-error-message" class="text-red-500 mt-4 hidden"></p>
+            </div>
+        </section>
+
+        <!-- 5. About Creator View -->
+        <section id="about-view" class="view-section hidden">
+            <div class="p-8 bg-white rounded-xl shadow-2xl border-t-4 border-[#e67e22] max-w-2xl mx-auto">
+                <h2 class="text-3xl font-bold text-[#2c3e50] mb-6 flex items-center">
+                    <i class="fas fa-magic ml-3 text-[#e67e22]"></i> عن المنشئ 
+                </h2>
+                <div class="space-y-6 text-gray-700">
+                    <div class="flex items-center space-x-4 space-x-reverse border-b pb-4">
+                        <div class="w-16 h-16 bg-[#3498db] rounded-full flex items-center justify-center text-white text-3xl font-extrabold shadow-md">G</div>
+                        <div>
+                            <p class="text-xl font-bold text-gray-900">المنشئ: sofyan Alamedi</p>
+                            <p class="text-md text-gray-600">طفل عمره 14 سنة يسكن في اورير    </p>
+                        </div>
+                    </div>
+                    <p class="text-lg leading-relaxed">
+                        لقد تم إنشاء موقع **Minecraft World Hub** بالكامل في ملف واحد باستخدام HTML، Tailwind CSS، وجافاسكريبت المتقدمة، ودمج خدمات Google Firebase لتوفير تجربة مصادقة (تسجيل دخول) حقيقية وآمنة.
+                    </p>
+                    <h3 class="text-xl font-bold text-[#2c3e50] mt-5">ملاحظات التطوير (V2):</h3>
+                    <ul class="list-disc pr-6 space-y-2 text-gray-700">
+                        <li>      “شكراً لأمي وجدتي وخالتي، السند الرسمي والداعم الأول لي في إنشاء هذا الموقع.” .</li>
+                        <li>تقسيم المخلوقات إلى أقسام (حيوانات ووحوش) مع 40 مدخل بيانات محاكي.</li>
+                        <li>إضافة صفحات جديدة للمودات والتحميل.</li>
+                    </ul>
+                    <p class="text-lg font-semibold text-[#e67e22]">
+                        نحن نهدف إلى أن تكون هذه الموسوعة المصدر الأفضل لمعلومات ماينكرافت. طلباتك ساعدت في تشكيل هذا التصميم الأسطوري!
+                    </p>
+                </div>
+            </div>
+        </section>
+        
+    </div>
+
+    <!-- Modal for Creature Details -->
+    <div id="creature-modal" class="fixed inset-0 bg-black bg-opacity-70 hidden items-center justify-center z-50 p-4" onclick="closeModal(event)">
+        <div class="bg-white p-6 rounded-xl shadow-2xl max-w-lg w-full transition-transform transform scale-95" id="modal-content">
+            <div class="flex justify-between items-start border-b pb-4 mb-4">
+                <h3 class="text-3xl font-extrabold text-[#2c3e50]" id="modal-title"></h3>
+                <button onclick="closeModal()" class="text-gray-500 hover:text-red-500 transition">
+                    <i class="fas fa-times h-7 w-7"></i>
+                </button>
+            </div>
+            
+            <div class="space-y-4">
+                <div id="modal-type" class="text-lg font-semibold"></div>
+                <div id="modal-image" class="w-full h-40 bg-gray-200 rounded-lg flex items-center justify-center overflow-hidden">
+                    <!-- Image/SVG Placeholder -->
+                </div>
+                <div>
+                    <p class="font-bold text-[#3498db]">السلوك:</p>
+                    <p id="modal-behavior" class="text-gray-700"></p>
+                </div>
+                <div>
+                    <p class="font-bold text-[#3498db]">الغنائم:</p>
+                    <p id="modal-drops" class="text-gray-700"></p>
+                </div>
+                <div>
+                    <p class="font-bold text-[#3498db]">وصف شامل:</p>
+                    <p id="modal-description" class="text-gray-700"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Footer -->
+    <footer class="bg-[#2c3e50] text-white text-center py-6">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4 text-right">
+                <div>
+                    <p class="font-bold mb-2">المعلومات</p>
+                    <a href="#" onclick="showView('creatures'); return false;" class="block text-sm text-gray-400 hover:text-white transition">المخلوقات</a>
+                    <a href="#" onclick="showView('worlds'); return false;" class="block text-sm text-gray-400 hover:text-white transition">العوالم</a>
+                    <a href="#" onclick="showView('mods'); return false;" class="block text-sm text-gray-400 hover:text-white transition">المودات</a>
+                </div>
+                <div>
+                    <p class="font-bold mb-2">الموقع</p>
+                    <a href="#" onclick="showView('home'); return false;" class="block text-sm text-gray-400 hover:text-white transition">الرئيسية</a>
+                    <a href="#" onclick="showView('buildings'); return false;" class="block text-sm text-gray-400 hover:text-white transition">البنايات</a>
+                    <a href="#" onclick="showView('downloads'); return false;" class="block text-sm text-gray-400 hover:text-white transition">التحميل</a>
+                </div>
+                <div>
+                    <p class="font-bold mb-2">الدعم</p>
+                    <a href="#" onclick="showView('login'); return false;" class="block text-sm text-gray-400 hover:text-white transition">تسجيل الدخول</a>
+                    <a href="#" onclick="showView('about'); return false;" class="block text-sm text-gray-400 hover:text-white transition">عن المنشئ</a>
+                </div>
+                <div>
+                    <p class="font-bold mb-2">تواصل معنا</p>
+                    <div class="flex space-x-3 space-x-reverse justify-center md:justify-end">
+                        <i class="fab fa-facebook text-xl hover:text-[#3498db] transition"></i>
+                        <i class="fab fa-twitter text-xl hover:text-[#3498db] transition"></i>
+                        <i class="fab fa-instagram text-xl hover:text-[#3498db] transition"></i>
+                    </div>
+                </div>
+            </div>
+            <hr class="border-gray-700 mb-4">
+            <p class="text-md font-extrabold text-[#f1c40f]">موقع متفاعل، جميل، وأسـطوري لعشاق ماينكرافت</p>
+            <p class="text-sm mt-1 text-gray-500">حقوق الملكية © 2025 Minecraft World Hub sofyan|  تم الإنشاء من طرف  sofyan.</p>
+        </div>
+    </footer>
+
+    <script>
+        // --- DATA STRUCTURES (Simulated Data) ---
+        
+        // 20 Passive Animals
+        const passiveAnimals = [
+            { id: 1, name_ar: "الخنزير", name_en: "Pig", type_ar: "مسالم", category: "passive", behavior: "يتجول بهدوء، يمكن إطعامه بالجزر لتكاثره. يمكن ركوبه بالسرج.", drops: "لحم خنزير نيئ، جلد.", description: "حيوان مزرعة أساسي، مصدر رئيسي للحوم والجلود في المراحل الأولى.", image_url: "https://placehold.co/150x150/e67e22/ffffff?text=Pig", icon: '<i class="fas fa-piggy-bank text-pink-500"></i>' },
+            { id: 2, name_ar: "البقرة", name_en: "Cow", type_ar: "مسالم", category: "passive", behavior: "يمكن حلبها للحصول على الحليب. تتكاثر بالقمح.", drops: "لحم بقري نيئ، جلد.", description: "مخلوق مفيد جداً للحصول على الحليب لعمل الكعك وإزالة تأثيرات السم.", image_url: "https://placehold.co/150x150/d35400/ffffff?text=Cow", icon: '<i class="fas fa-leaf text-green-500"></i>' },
+            { id: 3, name_ar: "الدجاجة", name_en: "Chicken", type_ar: "مسالم", category: "passive", behavior: "تبيض بيضًا بشكل دوري، تتكاثر بالبذور. تنجو من السقوط.", drops: "ريش، لحم دجاج نيئ، بيض.", description: "مصدر سهل للحوم والريش لصناعة الأسهم.", image_url: "https://placehold.co/150x150/f1c40f/ffffff?text=Chicken", icon: '<i class="fas fa-feather-alt text-yellow-500"></i>' },
+            { id: 4, name_ar: "الخروف", name_en: "Sheep", type_ar: "مسالم", category: "passive", behavior: "يتناول الكتل العشبية، يمكن قص صوفه. يتكاثر بالقمح.", drops: "صوف، لحم خروف نيئ.", description: "مهم جداً للحصول على الصوف لصنع الأسرّة.", image_url: "https://placehold.co/150x150/95a5a6/ffffff?text=Sheep", icon: '<i class="fas fa-box text-gray-400"></i>' },
+            { id: 5, name_ar: "القط", name_en: "Cat", type_ar: "مسالم", category: "passive", behavior: "يمكن ترويضه بالسمك. يخيف الكريبرز. يجلب الهدايا.", drops: "لا شيء.", description: "مرافق لطيف يساعد في حماية القاعدة من الكريبرز.", image_url: "https://placehold.co/150x150/9b59b6/ffffff?text=Cat", icon: '<i class="fas fa-cat text-purple-500"></i>' },
+            { id: 6, name_ar: "الكلب (الذئب المروض)", name_en: "Wolf", type_ar: "مسالم", category: "passive", behavior: "يهاجم المخلوقات العدائية لحماية اللاعب. يُروّض بالعظام.", drops: "لا شيء.", description: "أفضل صديق للاعب، يمكنه القتال والدفاع عنك.", image_url: "https://placehold.co/150x150/3498db/ffffff?text=Dog", icon: '<i class="fas fa-dog text-blue-500"></i>' },
+            { id: 7, name_ar: "الأرنب", name_en: "Rabbit", type_ar: "مسالم", category: "passive", behavior: "يقفز بسرعة، يمكن ترويضه بالجزر.", drops: "جلد أرنب، لحم أرنب، قدم أرنب (نادر).", description: "مخلوق صغير وسريع، يصعب الإمساك به.", image_url: "https://placehold.co/150x150/ecf0f1/2c3e50?text=Rabbit", icon: '<i class="fas fa-carrot text-orange-500"></i>' },
+            { id: 8, name_ar: "السلحفاة", name_en: "Turtle", type_ar: "مسالم", category: "passive", behavior: "تسبح في الماء، تضع بيضًا يفقس ببطء.", drops: "حراشف السلحفاة (عند النضج).", description: "مصدر لحراشف السلاحف التي تستخدم في صناعة الخوذة.", image_url: "https://placehold.co/150x150/2ecc71/ffffff?text=Turtle", icon: '<i class="fas fa-water text-cyan-500"></i>' },
+            { id: 9, name_ar: "الدلفين", name_en: "Dolphin", type_ar: "مسالم", category: "passive", behavior: "يقود اللاعب إلى الكنوز الغارقة. يتكاثر بالسمك.", drops: "لا شيء.", description: "كائن بحري يساعد في الاستكشاف تحت الماء.", image_url: "https://placehold.co/150x150/3498db/ffffff?text=Dolphin", icon: '<i class="fas fa-fish text-blue-500"></i>' },
+            { id: 10, name_ar: "الثعلب", name_en: "Fox", type_ar: "مسالم", category: "passive", behavior: "ينام في النهار، يصطاد ليلاً. يمكن ترويضه بالتوت الحلو.", drops: "ريش، جلد أرنب.", description: "مخلوق ليلي يحمل الأشياء في فمه.", image_url: "https://placehold.co/150x150/e74c3c/ffffff?text=Fox", icon: '<i class="fas fa-gifts text-red-500"></i>' },
+            { id: 11, name_ar: "الباندا", name_en: "Panda", type_ar: "مسالم", category: "passive", behavior: "نادر الوجود، يتغذى على الخيزران. له سلوكيات فريدة.", drops: "خيزران.", description: "مخلوق لطيف ونادر له سبعة أنواع من الشخصيات.", image_url: "https://placehold.co/150x150/bdc3c7/2c3e50?text=Panda", icon: '<i class="fas fa-tree text-green-500"></i>' },
+            { id: 12, name_ar: "النحلة", name_en: "Bee", type_ar: "مسالم", category: "passive", behavior: "تجمع حبوب اللقاح. تهاجم إذا تم استفزازها.", drops: "لا شيء (تنتج العسل).", description: "ضرورية لإنتاج العسل وتلقيح المحاصيل.", image_url: "https://placehold.co/150x150/f39c12/ffffff?text=Bee", icon: '<i class="fas fa-tint text-yellow-500"></i>' },
+            { id: 13, name_ar: "اللاما", name_en: "Llama", type_ar: "مسالم", category: "passive", behavior: "يمكن ترويضها وحمل الصناديق عليها. تبصق إذا تم استفزازها.", drops: "جلد.", description: "كائن سفري مفيد لحمل الكثير من الموارد.", image_url: "https://placehold.co/150x150/34495e/ffffff?text=Llama", icon: '<i class="fas fa-boxes text-gray-700"></i>' },
+            { id: 14, name_ar: "الوطواط", name_en: "Bat", type_ar: "مسالم", category: "passive", behavior: "يتعلق بالكهوف، لا يهاجم.", drops: "لا شيء.", description: "مخلوق شائع في الكهوف العميقة لا فائدة مباشرة منه.", image_url: "https://placehold.co/150x150/7f8c8d/ffffff?text=Bat", icon: '<i class="fas fa-moon text-gray-500"></i>' },
+            { id: 15, name_ar: "الضفدع", name_en: "Frog", type_ar: "مسالم", category: "passive", behavior: "يقفز حول المستنقعات. يتكاثر بالطحالب.", drops: "مصباح الضفدع (Froglight).", description: "مصدر للضوء الملون حسب المكان الذي يستهلك فيه Slime.", image_url: "https://placehold.co/150x150/27ae60/ffffff?text=Frog", icon: '<i class="fas fa-bug text-green-500"></i>' },
+            { id: 16, name_ar: "الماعز", name_en: "Goat", type_ar: "مسالم", category: "passive", behavior: "يتسلق الجبال العالية ويقفز لمسافات طويلة. قد يدفع.", drops: "قرن ماعز، حليب.", description: "مخلوق جبلي، مصدر لصنع البوق.", image_url: "https://placehold.co/150x150/f1c40f/ffffff?text=Goat", icon: '<i class="fas fa-mountain text-yellow-500"></i>' },
+            { id: 17, name_ar: "السمك الإستوائي", name_en: "Tropical Fish", type_ar: "مسالم", category: "passive", behavior: "يسبح في المحيطات الدافئة. لا يمكن ترويضه.", drops: "سمك إستوائي.", description: "مخلوق بحري جميل، يأتي بعشرات الأشكال والألوان.", image_url: "https://placehold.co/150x150/9b59b6/ffffff?text=TFish", icon: '<i class="fas fa-fish text-purple-500"></i>' },
+            { id: 18, name_ar: "الألّاي", name_en: "Allay", type_ar: "مسالم", category: "passive", behavior: "يطير ويجمع العناصر التي يحملها اللاعب.", drops: "لا شيء.", description: "كائن مساعد يجمع لك العناصر المتشابهة.", image_url: "https://placehold.co/150x150/1abc9c/ffffff?text=Allay", icon: '<i class="fas fa-magic text-teal-500"></i>' },
+            { id: 19, name_ar: "القرّي", name_en: "Villager", type_ar: "مسالم", category: "passive", behavior: "يقوم بالمقايضة مع اللاعب. يعمل في مهن مختلفة.", drops: "لا شيء.", description: "مخلوق حضاري مهم للحصول على أفضل المقايضات.", image_url: "https://placehold.co/150x150/27ae60/ffffff?text=Villager", icon: '<i class="fas fa-user-friends text-green-500"></i>' },
+            { id: 20, name_ar: "السمكة المنتفخة", name_en: "Pufferfish", type_ar: "مسالم", category: "passive", behavior: "ينتفخ ويسمم اللاعب عند الاقتراب منه. لا يهاجم.", drops: "سمكة منتفخة.", description: "سمكة سامة تستخدم في جرعات التنفس تحت الماء.", image_url: "https://placehold.co/150x150/f39c12/ffffff?text=Puffer", icon: '<i class="fas fa-biohazard text-orange-500"></i>' },
+        ];
+        
+        // 20 Hostile Monsters
+        const hostileMonsters = [
+            { id: 21, name_ar: "الزومبي", name_en: "Zombie", type_ar: "عدائي", category: "hostile", behavior: "يهاجم اللاعبين والقرّيين. يحترق في ضوء الشمس.", drops: "لحم فاسد، جزرة (نادر).", description: "المخلوق العدائي الأكثر شيوعًا.", image_url: "https://placehold.co/150x150/2ecc71/ffffff?text=Zombie", icon: '<i class="fas fa-ghost text-green-600"></i>' },
+            { id: 22, name_ar: "الكريبر", name_en: "Creeper", type_ar: "عدائي", category: "hostile", behavior: "يقترب من اللاعب بصمت ثم ينفجر بعد نفخ قصير.", drops: "بارود، قرص موسيقي.", description: "رمز الرعب في ماينكرافت.", image_url: "https://placehold.co/150x150/1abc9c/ffffff?text=Creeper", icon: '<i class="fas fa-skull-crossbones text-red-600"></i>' },
+            { id: 23, name_ar: "الهيكل العظمي", name_en: "Skeleton", type_ar: "عدائي", category: "hostile", behavior: "يهاجم بالأسهم من مسافة بعيدة. يحترق في ضوء الشمس.", drops: "عظام، أسهم، قوس (نادر).", description: "قناص خطير يفضل البقاء في الظل.", image_url: "https://placehold.co/150x150/34495e/ffffff?text=Skeleton", icon: '<i class="fas fa-bone text-gray-700"></i>' },
+            { id: 24, name_ar: "العنكبوت", name_en: "Spider", type_ar: "عدائي", category: "hostile", behavior: "يهاجم ليلاً، يصبح محايدًا نهارًا (إلا إذا تم استفزازه).", drops: "خيوط، عين عنكبوت.", description: "يستطيع تسلق الجدران، مما يجعله خطيراً في كل مكان.", image_url: "https://placehold.co/150x150/7f8c8d/ffffff?text=Spider", icon: '<i class="fas fa-spider text-gray-500"></i>' },
+            { id: 25, name_ar: "الساحرة", name_en: "Witch", type_ar: "عدائي", category: "hostile", behavior: "ترمي جرعات سامة وشفائية. توجد في الأكواخ.", drops: "عصي، زجاجات، جرعات.", description: "مخلوق خطير يستخدم السحر في القتال.", image_url: "https://placehold.co/150x150/9b59b6/ffffff?text=Witch", icon: '<i class="fas fa-hat-wizard text-purple-600"></i>' },
+            { id: 26, name_ar: "الإندرمان", name_en: "Enderman", type_ar: "عدائي", category: "hostile", behavior: "محايد حتى ينظر اللاعب إلى رأسه أو يهاجمه. يتنقل عن بعد.", drops: "لؤلؤ الإندر.", description: "مخلوق طويل وغريب، مفتاحه الوصول إلى عالم النهاية.", image_url: "https://placehold.co/150x150/8e44ad/ffffff?text=Enderman", icon: '<i class="fas fa-eye text-purple-600"></i>' },
+            { id: 27, name_ar: "البيغلين", name_en: "Piglin", type_ar: "عدائي", category: "hostile", behavior: "يهاجم اللاعبين الذين لا يرتدون درعًا ذهبيًا. يمكن المقايضة معه.", drops: "لحم خنزير، عملات ذهبية.", description: "مخلوق من النذر يحب الذهب ويكره الزومبيز.", image_url: "https://placehold.co/150x150/f39c12/2c3e50?text=Piglin", icon: '<i class="fas fa-mask text-orange-500"></i>' },
+            { id: 28, name_ar: "الغازت", name_en: "Ghast", type_ar: "عدائي", category: "hostile", behavior: "يطير في النذر ويطلق كرات نارية عملاقة.", drops: "دموع الغاست.", description: "شبح عملاق يطلق النار ويبكي.", image_url: "https://placehold.co/150x150/e74c3c/ffffff?text=Ghast", icon: '<i class="fas fa-surprise text-red-500"></i>' },
+            { id: 29, name_ar: "شرايكر", name_en: "Shulker", type_ar: "عدائي", category: "hostile", behavior: "يطلق قذائف تجعل اللاعب يطفو في الهواء. يوجد في مدن الإند.", drops: "قذيفة شرايكر.", description: "مخلوق يختبئ في قوقعة، قذائفه خطيرة جداً.", image_url: "https://placehold.co/150x150/3498db/ffffff?text=Shulker", icon: '<i class="fas fa-cube text-blue-500"></i>' },
+            { id: 30, name_ar: "الوذر سكتلون", name_en: "Wither Skeleton", type_ar: "عدائي", category: "hostile", behavior: "سكتلون أسود في النذر يهاجم بالسيف ويسبب تأثير الـ Wither.", drops: "عظام، فحم، جمجمة وذر سكتلون (نادر).", description: "أخطر سكتلون، ضروري لاستدعاء الوذر.", image_url: "https://placehold.co/150x150/2c3e50/ffffff?text=Wither+S", icon: '<i class="fas fa-skull text-gray-900"></i>' },
+            { id: 31, name_ar: "السلغما", name_en: "Magma Cube", type_ar: "عدائي", category: "hostile", behavior: "يقفز بسرعة في النذر، ينقسم إلى كتل أصغر عند القتل.", drops: "كريم ماغما.", description: "نظير السلايم في النذر، يتميز بصلابة عالية.", image_url: "https://placehold.co/150x150/e67e22/ffffff?text=Magma+C", icon: '<i class="fas fa-fire text-orange-600"></i>' },
+            { id: 32, name_ar: "الهيكل العظمي الراكب", name_en: "Stray", type_ar: "عدائي", category: "hostile", behavior: "سكتلون ثلجي يطلق أسهم ذات تأثير تباطؤ.", drops: "عظام، أسهم تباطؤ.", description: "مخلوق نادر يوجد في المناطق الثلجية.", image_url: "https://placehold.co/150x150/bdc3c7/2c3e50?text=Stray", icon: '<i class="fas fa-snowflake text-gray-300"></i>' },
+            { id: 33, name_ar: "الحارس القديم", name_en: "Elder Guardian", type_ar: "عدائي", category: "hostile", behavior: "رئيس القلعة البحرية، يمنع اللاعب من التعدين.", drops: "إسفنج مبلل، سمك.", description: "أكبر وأخطر حارس في المحيط، يسبب إجهاد التعدين.", image_url: "https://placehold.co/150x150/1abc9c/ffffff?text=Elder+G", icon: '<i class="fas fa-eye text-teal-500"></i>' },
+            { id: 34, name_ar: "الزاحف الخانق", name_en: "Husk", type_ar: "عدائي", category: "hostile", behavior: "زومبي صحراوي لا يحترق في الشمس ويسبب تأثير الجوع.", drops: "لحم فاسد، جزرة.", description: "نسخة الزومبي الأقوى في الصحراء.", image_url: "https://placehold.co/150x150/f39c12/2c3e50?text=Husk", icon: '<i class="fas fa-sun text-orange-500"></i>' },
+            { id: 35, name_ar: "سلايم", name_en: "Slime", type_ar: "عدائي", category: "hostile", behavior: "يقفز، ينقسم إلى سلايمات أصغر عند القتل. يوجد في مناطق المستنقعات.", drops: "كرة سلايم.", description: "مخلوق جيلي، يستخدم في صناعة المكبس اللاصق.", image_url: "https://placehold.co/150x150/2ecc71/ffffff?text=Slime", icon: '<i class="fas fa-square text-green-600"></i>' },
+            { id: 36, name_ar: "فارس الأشباح", name_en: "Phantom", type_ar: "عدائي", category: "hostile", behavior: "يطير ويهاجم اللاعبين الذين لم يناموا لفترة طويلة.", drops: "غشاء الفانتوم.", description: "وحش طائر يظهر في الليل، ضروري لترميم الإليترا.", image_url: "https://placehold.co/150x150/3498db/ffffff?text=Phantom", icon: '<i class="fas fa-cloud text-blue-500"></i>' },
+            { id: 37, name_ar: "المفجر", name_en: "Vindicator", type_ar: "عدائي", category: "hostile", behavior: "يهاجم بفأس حديدي. يتواجد في القلاع والغارات.", drops: "زمرد، فأس حديدي.", description: "مخلوق من القرويين الأشرار، خطير جداً بفأسه.", image_url: "https://placehold.co/150x150/e74c3c/ffffff?text=Vindicator", icon: '<i class="fas fa-user-slash text-red-500"></i>' },
+            { id: 38, name_ar: "وحش الصخور", name_en: "Iron Golem", type_ar: "عدائي", category: "hostile", behavior: "يهاجم الوحوش لحماية القرويين، ولكنه يهاجم اللاعب إذا تم استفزازه.", drops: "زنابق الوادي، حديد.", description: "حارس القرية، ضخم وقوي.", image_url: "https://placehold.co/150x150/95a5a6/ffffff?text=Golen", icon: '<i class="fas fa-robot text-gray-400"></i>' },
+            { id: 39, name_ar: "الإيليجر", name_en: "Evoker", type_ar: "عدائي", category: "hostile", behavior: "يستدعي فكسات (Vexes) ويطلق أسنانًا تهاجم من الأرض.", drops: "توتيم الخلود.", description: "أخطر قروي شرير، يسقط أغلى عنصر في اللعبة.", image_url: "https://placehold.co/150x150/8e44ad/ffffff?text=Evoker", icon: '<i class="fas fa-feather text-purple-600"></i>' },
+            { id: 40, name_ar: "النذير", name_en: "Wither", type_ar: "عدائي", category: "hostile", behavior: "زعيم ثانوي، يطلق قذائف ويثير الدمار.", drops: "نجمة النذر.", description: "أخطر وحش يمكن للاعب استدعاؤه، ضروري لصنع المنارة (Beacon).", image_url: "https://placehold.co/150x150/2c3e50/ffffff?text=Wither", icon: '<i class="fas fa-star text-gray-900"></i>' },
+        ];
+        
+        const creaturesData = [...passiveAnimals, ...hostileMonsters];
+
+        const worldsData = [
+            { name_ar: "العالم الأصلي", name_en: "The Overworld", type_ar: "طبيعي", description: "العالم الرئيسي، حيث تبدأ المغامرة. يحتوي على تنوع حيوي واسع.", dangers: "المخلوقات العدائية، السقوط من مرتفعات.", portal: "لا يوجد (نقطة البداية).", icon: '<i class="fas fa-sun text-yellow-500"></i>', color_class: "border-green-500" },
+            { name_ar: "العالم السفلي (النذر)", name_en: "The Nether", type_ar: "خطير", description: "عالم جهنمي مملوء بالحمم والكتل النارية. يتطلب حماية من النار.", dangers: "الغاست (Ghasts)، الحمم، البيغلين (Piglins) العدائيون.", portal: "بوابة أوبسيديان مشتعلة.", icon: '<i class="fas fa-fire-alt text-red-500"></i>', color_class: "border-red-500" },
+            { name_ar: "النهاية (الإند)", name_en: "The End", type_ar: "نادر", description: "عالم عائم ومظلم. موطن تنين الإندر والمدن النادرة.", dangers: "تنين الإندر، السقوط في الفراغ، الإندرمان.", portal: "بوابة الإندر في القلاع تحت الأرض.", icon: '<i class="fas fa-meteor text-purple-500"></i>', color_class: "border-purple-500" }
+        ];
+
+        // 20 Buildings
+        const buildingsData = [
+            { name_ar: "قلعة القرون الوسطى", type_ar: "قاعدة", description: "بناء دفاعي ضخم يستخدم كقاعدة رئيسية. يتميز بالأبراج والجدران السميكة لحماية القرية.", image_url: "https://placehold.co/200x120/95a5a6/2c3e50?text=Castle", size: "عملاق" },
+            { name_ar: "منزل شجرة متطور", type_ar: "قاعدة", description: "قاعدة معيشة مبنية على قمة شجرة عملاقة، توفر حماية ممتازة من الأعداء الأرضيين.", image_url: "https://placehold.co/200x120/1abc9c/ffffff?text=Tree+House", size: "متوسط" },
+            { name_ar: "مزرعة الحديد الأوتوماتيكية", type_ar: "مزرعة", description: "آلية معقدة تستخدم القرويين لإنتاج سبائك الحديد تلقائيًا بشكل لا نهائي.", image_url: "https://placehold.co/200x120/3498db/ffffff?text=Iron+Farm", size: "كبير" },
+            { name_ar: "مصنع الريدستون (Redstone)", type_ar: "مزرعة", description: "تصميم لجمع جميع مكونات الريدستون مثل البارود والعظام بشكل آلي.", image_url: "https://placehold.co/200x120/e74c3c/ffffff?text=Redstone+F", size: "كبير" },
+            { name_ar: "برج الزينة الزجاجي", type_ar: "تجميلي", description: "برج شاهق مصنوع بالكامل من الزجاج الملون، يستخدم كمعلم للمنطقة وكبرج مراقبة.", image_url: "https://placehold.co/200x120/8e44ad/ffffff?text=Glass+Tower", size: "عملاق" },
+            { name_ar: "المدينة تحت الماء", type_ar: "مدينة", description: "مدينة كاملة مبنية داخل فقاعة زجاجية تحت الماء، تتطلب جهداً كبيراً للتصريف.", image_url: "https://placehold.co/200x120/2ecc71/ffffff?text=Aqua+City", size: "عملاق" },
+            { name_ar: "منزل المبتدئ البسيط", type_ar: "قاعدة", description: "أول بناء بسيط وسريع، يتكون من الخشب والحصى، يوفر الحماية الأساسية من وحوش الليل.", image_url: "https://placehold.co/200x120/f39c12/2c3e50?text=Starter+H", size: "صغير" },
+            { name_ar: "مزرعة المحاصيل الأوتوماتيكية", type_ar: "مزرعة", description: "تصميم متكامل لزراعة وحصاد المحاصيل (قمح، جزر، بطاطس) بشكل آلي باستخدام الماء والمكابس.", image_url: "https://placehold.co/200x120/27ae60/ffffff?text=Crop+Farm", size: "متوسط" },
+            { name_ar: "بوابة النذر الفنية", type_ar: "تجميلي", description: "إطار بوابة النذر المدمج في تصميم فني ضخم، مثل جمجمة أو كهف تنين.", image_url: "https://placehold.co/200x120/e67e22/ffffff?text=Nether+Gate", size: "متوسط" },
+            { name_ar: "قرية القرويين المحمية", type_ar: "مدينة", description: "منطقة سكنية آمنة للقرويين، محصنة بالكامل لمنع الغارات وهجوم الزومبي.", image_url: "https://placehold.co/200x120/3498db/ffffff?text=Village", size: "كبير" },
+            { name_ar: "منزل الجرف الصخري", type_ar: "قاعدة", description: "قاعدة محفورة داخل جرف جبلي، مموهة بالكامل وصعبة الوصول للأعداء.", image_url: "https://placehold.co/200x120/bdc3c7/2c3e50?text=Cliff+Home", size: "متوسط" },
+            { name_ar: "مزرعة الـ XP", type_ar: "مزرعة", description: "آلية لجمع نقاط الخبرة (XP) بسرعة من الوحوش المهاجمة.", image_url: "https://placehold.co/200x120/9b59b6/ffffff?text=XP+Farm", size: "كبير" },
+            { name_ar: "حديقة الحيوانات (Zoo)", type_ar: "تجميلي", description: "بناء كبير لتجميع وعرض جميع المخلوقات المسالمة في حظائر زجاجية فاخرة.", image_url: "https://placehold.co/200x120/1abc9c/ffffff?text=Zoo", size: "عملاق" },
+            { name_ar: "مدينة السماء العائمة", type_ar: "مدينة", description: "منطقة سكنية مبنية على منصات طائرة عالية جداً في السماء.", image_url: "https://placehold.co/200x120/34495e/ffffff?text=Sky+City", size: "عملاق" },
+            { name_ar: "قصر إسكندنافي", type_ar: "قاعدة", description: "تصميم ضخم وفاخر مستوحى من الهندسة المعمارية الإسكندنافية (Nordic).", image_url: "https://placehold.co/200x120/f1c40f/2c3e50?text=Nordic+Hall", size: "كبير" },
+            { name_ar: "مزرعة السمك الأوتوماتيكية", type_ar: "مزرعة", description: "آلية بسيطة لصيد الأسماك والكنوز بشكل آلي دون تدخل اللاعب.", image_url: "https://placehold.co/200x120/3498db/ffffff?text=Fish+Farm", size: "صغير" },
+            { name_ar: "منطقة التخزين المركزية", type_ar: "قاعدة", description: "بناء كبير مصمم لتخزين وترتيب جميع الموارد بشكل فعال باستخدام نظام فرز آلي.", image_url: "https://placehold.co/200x120/95a5a6/2c3e50?text=Storage", size: "عملاق" },
+            { name_ar: "طريق النذر السريع", type_ar: "تجميلي", description: "نظام نقل سريع في النذر باستخدام الزلاجات وكتل الثلج الأزرق لتقليل زمن السفر.", image_url: "https://placehold.co/200x120/e67e22/ffffff?text=Nether+Road", size: "عملاق" },
+            { name_ar: "قبة الدوم الشفافة", type_ar: "تجميلي", description: "بناء على شكل قبة يستخدم لحماية منطقة حيوية أو لعرض منظر طبيعي.", image_url: "https://placehold.co/200x120/8e44ad/ffffff?text=Dome", size: "كبير" },
+            { name_ar: "منزل حديث على الشاطئ", type_ar: "قاعدة", description: "تصميم عصري بسيط وجميل، يستخدم الخرسانة والزجاج، يطل على البحر.", image_url: "https://placehold.co/200x120/ecf0f1/2c3e50?text=Modern+H", size: "متوسط" }
+        ];
+        
+        // 20 Mods
+        const modsData = [
+            { name_ar: "جولة الغابات (Biomes O' Plenty)", description: "يضيف هذا المود 50 نوعًا جديدًا من المناطق الحيوية المذهلة إلى عالمك.", version: "1.19/1.20", download_link: "https://example.com/mod1", icon: '<i class="fas fa-route text-green-600"></i>' },
+            { name_ar: "التقنية المتقدمة (Applied Energistics 2)", description: "يضيف نظام تخزين رقمي (ME System) لفرز وتنظيم وتصنيع الموارد آلياً.", version: "1.18/1.19", download_link: "https://example.com/mod2", icon: '<i class="fas fa-microchip text-blue-600"></i>' },
+            { name_ar: "تعدين الكهوف (YUNG's Better Caves)", description: "يغير توليد الكهوف بالكامل، لتصبح أكثر واقعية وخطورة وإثارة للاستكشاف.", version: "1.20", download_link: "https://example.com/mod3", icon: '<i class="fas fa-dungeon text-gray-700"></i>' },
+            { name_ar: "الجمالية الإضافية (Decocraft)", description: "يضيف المئات من عناصر الزينة والديكور لتصميم منازل وقواعد أكثر تفصيلاً.", version: "1.12.2", download_link: "https://example.com/mod4", icon: '<i class="fas fa-couch text-purple-600"></i>' },
+            { name_ar: "بناء آلي (Create)", description: "مود ميكانيكي يسمح ببناء آلات متحركة ومزارع أوتوماتيكية تعتمد على الدوران والطاقة الحركية.", version: "1.19/1.20", download_link: "https://example.com/mod5", icon: '<i class="fas fa-cog text-orange-600"></i>' },
+            { name_ar: "القياس الذكي (JEI - Just Enough Items)", description: "أداة أساسية تسمح بالبحث عن أي عنصر في اللعبة وعرض وصفات صنعه واستخدامه.", version: "1.20", download_link: "https://example.com/mod6", icon: '<i class="fas fa-search text-yellow-600"></i>' },
+            { name_ar: "توسع سحري (Thaumcraft)", description: "يضيف نظام سحر معقد يعتمد على دراسة العناصر السحرية واستخدامها في التصنيع والقتال.", version: "1.12.2", download_link: "https://example.com/mod7", icon: '<i class="fas fa-wand-magic-sparkles text-pink-600"></i>' },
+            { name_ar: "البيوت الجاهزة (Prefab)", description: "يسمح ببناء منازل ومزارع وبنايات أساسية جاهزة بضغطة زر واحدة.", version: "1.20", download_link: "https://example.com/mod8", icon: '<i class="fas fa-home text-teal-600"></i>' },
+            { name_ar: "المتخصص (Tinker's Construct)", description: "يضيف القدرة على تصميم أدوات وأسلحة ودروع مخصصة بالكامل من مواد مختلفة.", version: "1.18/1.19", download_link: "https://example.com/mod9", icon: '<i class="fas fa-toolbox text-red-600"></i>' },
+            { name_ar: "الخيال المظلم (Twilight Forest)", description: "يضيف بعدًا جديدًا بالكامل مليئًا بالزعماء الجدد والأشجار العملاقة والكنوز الغامضة.", version: "1.19", download_link: "https://example.com/mod10", icon: '<i class="fas fa-cloud-moon text-indigo-600"></i>' },
+            { name_ar: "حيوانات إضافية (Animania)", description: "يعمل على تحسين الحيوانات المسالمة وإضافة أنواع وسلالات جديدة مع سلوكيات أكثر واقعية.", version: "1.12.2", download_link: "https://example.com/mod11", icon: '<i class="fas fa-paw text-brown-500"></i>' },
+            { name_ar: "إضاءة ديناميكية (Dynamic Lights)", description: "يجعل العناصر المضيئة (مثل المشاعل) تلقي الضوء أثناء حملها أو رميها، مما يضيف واقعية.", version: "1.20", download_link: "https://example.com/mod12", icon: '<i class="fas fa-lightbulb text-yellow-500"></i>' },
+            { name_ar: "حقيبة الظهر (Backpacks)", description: "يضيف حقائب ظهر قابلة للتصنيع لزيادة مساحة التخزين الخاصة باللاعب.", version: "1.20", download_link: "https://example.com/mod13", icon: '<i class="fas fa-shopping-bag text-gray-500"></i>' },
+            { name_ar: "العصر الصناعي (Industrial Craft 2)", description: "مود تقني ضخم يضيف الكهرباء والآلات والمفاعلات لإنشاء مصانع حديثة.", version: "1.12.2", download_link: "https://example.com/mod14", icon: '<i class="fas fa-industry text-blue-400"></i>' },
+            { name_ar: "الصحة المتطورة (Tough As Nails)", description: "يضيف تحديات البقاء مثل درجة حرارة الجسم والعطش ومواسم السنة.", version: "1.16.5", download_link: "https://example.com/mod15", icon: '<i class="fas fa-thermometer-half text-red-400"></i>' },
+            { name_ar: "الخرائط المصغرة (Journeymap)", description: "يضيف خريطة مصغرة على الشاشة وخريطة ملء الشاشة مع حفظ نقاط الطريق.", version: "1.20", download_link: "https://example.com/mod16", icon: '<i class="fas fa-map-marked-alt text-green-400"></i>' },
+            { name_ar: "المواسم الأربعة (Serene Seasons)", description: "يقدم دورة مواسم كاملة (صيف، خريف، شتاء، ربيع) تؤثر على الزراعة والبيئة.", version: "1.18/1.19", download_link: "https://example.com/mod17", icon: '<i class="fas fa-cloud-sun-rain text-cyan-400"></i>' },
+            { name_ar: "تعدين شامل (VeinMiner)", description: "يسمح بتعدين مجموعة كاملة من الخام المتصلة بضربة واحدة.", version: "1.20", download_link: "https://example.com/mod18", icon: '<i class="fas fa-pickaxe text-yellow-700"></i>' },
+            { name_ar: "الأبعاد السحرية (Mystcraft)", description: "يسمح بإنشاء أبعاد مخصصة بالكامل عن طريق كتابة كتب الوصف.", version: "1.7.10", download_link: "https://example.com/mod19", icon: '<i class="fas fa-book text-brown-700"></i>' },
+            { name_ar: "توليد المدن (Recurrent Complex)", description: "يضيف هياكل ومنشآت طبيعية ومبنية بشكل عشوائي إلى عالمك.", version: "1.12.2", download_link: "https://example.com/mod20", icon: '<i class="fas fa-city text-gray-600"></i>' }
+        ];
+
+        
+        // --- DOM Elements and State ---
+        const viewSections = document.querySelectorAll('.view-section');
+        const navLinks = document.querySelectorAll('.nav-link');
+        const creaturesContainer = document.getElementById('creatures-container');
+        const worldsContainer = document.getElementById('worlds-container');
+        const buildingsContainer = document.getElementById('buildings-container');
+        const modsContainer = document.getElementById('mods-container');
+        const sidebarMenu = document.getElementById('sidebar-menu');
+        const overlay = document.getElementById('overlay');
+        const creatureModal = document.getElementById('creature-modal');
+        
+        let db, auth;
+        let googleProvider;
+        let activeCreatureCategory = 'passive'; // Default category
+
+        // --- FIREBASE AUTHENTICATION LOGIC ---
+
+        function updateAuthUI(user) {
+            const loggedInProfile = document.getElementById('logged-in-profile');
+            const loggedOutPrompt = document.getElementById('logged-out-prompt');
+            
+            if (user) {
+                // User is signed in
+                loggedInProfile.classList.remove('hidden');
+                loggedOutPrompt.classList.add('hidden');
+                
+                document.getElementById('user-name').textContent = user.displayName || 'مستخدم ماينكرافت';
+                document.getElementById('user-email').textContent = user.email || 'لا يوجد بريد إلكتروني';
+                document.getElementById('user-id').textContent = user.uid;
+                
+                const userPhoto = document.getElementById('user-photo');
+                if (user.photoURL) {
+                    userPhoto.src = user.photoURL;
+                } else {
+                    userPhoto.src = 'https://placehold.co/96x96/95a5a6/ffffff?text=MC'; // Placeholder
+                }
+                
+            } else {
+                // User is signed out
+                loggedInProfile.classList.add('hidden');
+                loggedOutPrompt.classList.remove('hidden');
+            }
+        }
+
+        async function initializeFirebase() {
+            try {
+                const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+                const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+                if (!firebaseConfig) throw new Error("Firebase config missing.");
+
+                const app = window.initializeApp(firebaseConfig);
+                auth = window.getAuth(app);
+                db = window.getFirestore(app);
+                googleProvider = new window.GoogleAuthProvider();
+
+                // Custom/Anonymous sign-in for Canvas environment
+                if (initialAuthToken) {
+                    await window.signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await window.signInAnonymously(auth);
+                }
+
+                window.onAuthStateChanged(auth, updateAuthUI);
+
+            } catch (error) {
+                console.error("Firebase Init/Auth Error:", error);
+                document.getElementById('auth-error-message').textContent = `خطأ في المصادقة: ${error.message}`;
+                document.getElementById('auth-error-message').classList.remove('hidden');
+            }
+        }
+
+        window.handleGoogleSignIn = async function() {
+            try {
+                const result = await window.signInWithPopup(auth, googleProvider);
+                // The user is already updated by onAuthStateChanged
+            } catch (error) {
+                console.error("Google Sign In Error:", error);
+                document.getElementById('auth-error-message').textContent = `فشل تسجيل الدخول عبر Google: ${error.message}`;
+                document.getElementById('auth-error-message').classList.remove('hidden');
+            }
+        }
+
+        window.handleSignOut = async function() {
+            try {
+                await window.signOut(auth);
+                // The UI will be updated by onAuthStateChanged
+            } catch (error) {
+                console.error("Sign Out Error:", error);
+            }
+        }
+        
+        // --- NAVIGATION & UI LOGIC ---
+
+        window.toggleMenu = function() {
+            const isOpen = sidebarMenu.classList.toggle('open');
+            if (isOpen) {
+                overlay.style.display = 'block';
+            } else {
+                overlay.style.display = 'none';
+            }
+        }
+
+        function showView(viewId) {
+            // Hide all views and remove active state from links
+            viewSections.forEach(section => section.classList.add('hidden'));
+            navLinks.forEach(link => link.classList.remove('text-[#f1c40f]', 'border-b-2', 'border-[#f1c40f]'));
+            
+            // Show the requested view
+            const targetView = document.getElementById(viewId + '-view');
+            if (targetView) {
+                targetView.classList.remove('hidden');
+            }
+
+            // Set active state for nav links
+            document.querySelectorAll(`[data-view="${viewId}"]`).forEach(link => {
+                link.classList.add('text-[#f1c40f]', 'border-b-2', 'border-[#f1c40f]');
+            });
+            
+            // Re-render data views if switching to them
+            if (viewId === 'creatures') { renderCreatures(); }
+            if (viewId === 'worlds') { renderWorlds(worldsData); }
+            if (viewId === 'buildings') { renderBuildings(buildingsData); }
+            if (viewId === 'mods') { renderMods(modsData); }
+
+
+            // Ensure menu is closed after selection (for mobile/sidebar)
+            if (sidebarMenu.classList.contains('open')) {
+                toggleMenu();
+            }
+        }
+
+        // Add event listeners for desktop navigation
+        navLinks.forEach(button => {
+            button.addEventListener('click', (e) => {
+                showView(e.currentTarget.dataset.view);
+            });
+        });
+
+        // --- CREATURES PAGE LOGIC ---
+
+        window.changeCreatureTab = function(category) {
+            activeCreatureCategory = category;
+            document.querySelectorAll('#creatures-view button[data-category]').forEach(btn => {
+                btn.classList.remove('active-tab');
+            });
+            document.getElementById(`tab-${category}`).classList.add('active-tab');
+            renderCreatures();
+        }
+
+        function getCreatureTypeClasses(type) {
+            if (type === 'مسالم') return 'bg-green-600 text-white border-green-800';
+            if (type === 'عدائي') return 'bg-red-600 text-white border-red-800';
+            if (type === 'محايد') return 'bg-yellow-600 text-gray-900 border-yellow-800';
+            return 'bg-gray-500 text-white border-gray-700';
+        }
+
+        function renderCreatures(searchTerm = '') {
+            creaturesContainer.innerHTML = '';
+            
+            const filteredByCategory = activeCreatureCategory === 'passive' ? passiveAnimals : hostileMonsters;
+            
+            const filtered = filteredByCategory.filter(mob => {
+                const searchMatch = mob.name_ar.includes(searchTerm) || mob.name_en.toLowerCase().includes(searchTerm.toLowerCase()) || mob.behavior.includes(searchTerm);
+                return searchMatch;
+            });
+            
+            filtered.forEach(mob => {
+                const typeClass = getCreatureTypeClasses(mob.type_ar);
+                const card = `
+                    <div class="hub-card bg-white p-4 rounded-xl shadow-lg border-t-4 border-b-4 border-opacity-70 ${getCreatureTypeClasses(mob.type_ar).split(' ')[2]} flex flex-col items-center text-center" onclick="openModal(${mob.id})">
+                        <div class="text-4xl mb-2">${mob.icon}</div>
+                        <h3 class="text-xl font-bold text-gray-900">${mob.name_ar}</h3>
+                        <span class="text-sm font-semibold rounded-full mt-2 px-3 py-1 ${typeClass} mc-btn">${mob.type_ar}</span>
+                    </div>
+                `;
+                creaturesContainer.insertAdjacentHTML('beforeend', card);
+            });
+        }
+        
+        window.openModal = function(id) {
+            const mob = creaturesData.find(m => m.id === id);
+            if (!mob) return;
+            
+            document.getElementById('modal-title').textContent = mob.name_ar + ' (' + mob.name_en + ')';
+            
+            const typeClass = getCreatureTypeClasses(mob.type_ar);
+            document.getElementById('modal-type').innerHTML = `<span class="inline-block px-3 py-1 rounded-full ${typeClass} text-sm font-semibold mc-btn border-none">${mob.type_ar}</span>`;
+            
+            document.getElementById('modal-image').innerHTML = `<img src="${mob.image_url}" alt="${mob.name_ar}" class="object-cover w-full h-full" onerror="this.onerror=null; this.src='https://placehold.co/150x150/95a5a6/2c3e50?text=صورة+غير+متاحة';">`;
+            document.getElementById('modal-behavior').textContent = mob.behavior;
+            document.getElementById('modal-drops').textContent = mob.drops;
+            document.getElementById('modal-description').textContent = mob.description;
+
+            creatureModal.style.display = 'flex';
+            setTimeout(() => {
+                document.getElementById('modal-content').classList.remove('scale-95');
+                document.getElementById('modal-content').classList.add('scale-100');
+            }, 50);
+        }
+
+        window.closeModal = function(event) {
+             if (event && event.target.id !== 'creature-modal') return; // Close only when clicking the background
+             
+            document.getElementById('modal-content').classList.remove('scale-100');
+            document.getElementById('modal-content').classList.add('scale-95');
+            setTimeout(() => {
+                creatureModal.style.display = 'none';
+            }, 300);
+        }
+
+        document.getElementById('creatures-search-input').addEventListener('input', (e) => {
+            renderCreatures(e.target.value);
+        });
+
+        // --- WORLDS PAGE LOGIC (No change) ---
+
+        function renderWorlds(data) {
+            worldsContainer.innerHTML = '';
+            data.forEach(world => {
+                const card = `
+                    <div class="bg-white p-6 rounded-xl shadow-xl hub-card border-b-8 ${world.color_class}">
+                        <div class="flex items-start mb-4">
+                            <div class="flex-shrink-0 ml-4 bg-gray-100 p-3 rounded-xl text-3xl">
+                                ${world.icon}
+                            </div>
+                            <div>
+                                <h3 class="text-3xl font-bold text-gray-900">${world.name_ar}</h3>
+                                <p class="text-md text-gray-500">${world.name_en} - (${world.type_ar})</p>
+                            </div>
+                        </div>
+                        
+                        <p class="text-gray-700 mb-4 leading-relaxed">${world.description}</p>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                            <div class="p-3 bg-gray-50 rounded-lg border border-gray-200">
+                                <p class="font-semibold text-gray-800 mb-1 flex items-center"><i class="fas fa-exclamation-triangle ml-2 text-red-500"></i> أخطر ما فيه:</p>
+                                <p class="text-gray-600">${world.dangers}</p>
+                            </div>
+                            <div class="p-3 bg-gray-50 rounded-lg border border-gray-200">
+                                <p class="font-semibold text-gray-800 mb-1 flex items-center"><i class="fas fa-door-open ml-2 text-blue-500"></i> طريقة الوصول:</p>
+                                <p class="text-gray-600">${world.portal}</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                worldsContainer.insertAdjacentHTML('beforeend', card);
+            });
+        }
+        
+        // --- BUILDINGS PAGE LOGIC (Increased Data) ---
+        function renderBuildings(data) {
+            buildingsContainer.innerHTML = '';
+            data.forEach(building => {
+                const typeColor = building.type_ar === 'قاعدة' ? 'bg-indigo-500' : 
+                                  building.type_ar === 'مزرعة' ? 'bg-pink-500' : 
+                                  building.type_ar === 'مدينة' ? 'bg-yellow-500' : 'bg-teal-500';
+                
+                const card = `
+                    <div class="hub-card bg-white rounded-xl shadow-lg overflow-hidden border border-gray-200">
+                        <img src="${building.image_url}" alt="${building.name_ar}" class="w-full h-40 object-cover border-b border-gray-300" onerror="this.onerror=null; this.src='https://placehold.co/200x120/95a5a6/2c3e50?text=صورة+البناء';">
+                        <div class="p-4">
+                            <span class="inline-block px-3 py-1 text-xs font-semibold rounded-full text-white ${typeColor} mb-2">${building.type_ar}</span>
+                            <h3 class="text-xl font-bold text-gray-900 mb-2">${building.name_ar}</h3>
+                            <p class="text-sm text-gray-700 line-clamp-2">${building.description}</p>
+                            <p class="text-xs text-gray-500 mt-2">الحجم المقدر: ${building.size}</p>
+                            <button class="mt-3 w-full mc-btn py-2 rounded-lg text-sm font-semibold">
+                                عرض التفاصيل <i class="fas fa-arrow-left mr-1"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                buildingsContainer.insertAdjacentHTML('beforeend', card);
+            });
+        }
+        
+        document.querySelectorAll('.building-filter-btn').forEach(button => {
+            button.addEventListener('click', (e) => {
+                document.querySelectorAll('.building-filter-btn').forEach(btn => btn.classList.remove('active-tab'));
+                e.target.classList.add('active-tab');
+                filterBuildings(e.target.dataset.filter);
+            });
+        });
+
+        function filterBuildings(typeFilter = 'الكل') {
+            const activeFilterButton = document.querySelector('.building-filter-btn.active-tab');
+            const currentFilter = activeFilterButton ? activeFilterButton.dataset.filter : typeFilter;
+            
+            let filtered = buildingsData.filter(building => {
+                return currentFilter === 'الكل' || building.type_ar === currentFilter;
+            });
+            renderBuildings(filtered);
+        }
+
+        // --- MODS PAGE LOGIC (NEW) ---
+
+        function renderMods(data) {
+            modsContainer.innerHTML = '';
+            data.forEach(mod => {
+                const card = `
+                    <div class="hub-card bg-white p-6 rounded-xl shadow-lg border-t-4 border-[#3498db]">
+                        <div class="flex items-start mb-3">
+                            <div class="text-4xl ml-4 text-[#3498db]">
+                                ${mod.icon}
+                            </div>
+                            <div>
+                                <h3 class="text-2xl font-bold text-gray-900">${mod.name_ar}</h3>
+                                <p class="text-sm text-gray-500">إصدار اللعبة: ${mod.version}</p>
+                            </div>
+                        </div>
+                        <p class="text-gray-700 mb-4 leading-relaxed">${mod.description}</p>
+                        <a href="${mod.download_link}" target="_blank" class="mc-btn bg-green-500 hover:bg-green-600 border-green-700 py-2 px-4 rounded-lg text-sm font-semibold inline-flex items-center">
+                            <i class="fas fa-download ml-2"></i> رابط التحميل
+                        </a>
+                    </div>
+                `;
+                modsContainer.insertAdjacentHTML('beforeend', card);
+            });
+        }
+
+        // --- INITIALIZATION ---
+        window.onload = () => {
+            initializeFirebase();
+            showView('home'); // Start on the Home Page as requested
+            
+            // Set initial filter active class for buttons
+            document.querySelector('#tab-passive').classList.add('active-tab');
+            document.querySelector('.building-filter-btn[data-filter="الكل"]').classList.add('active-tab');
+        };
+
+    </script>
+</body>
+</html>
